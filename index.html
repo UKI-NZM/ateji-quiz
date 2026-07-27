@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>当て字クイズ | もぐもぐQA工房</title>
+<style>
+  :root{
+    --bg1:#fff7ec; --bg2:#ffe9d1;
+    --panel:#ffffff; --panel2:#fff3e2;
+    --ink:#3a2b1e; --sub:#8a6f55;
+    --accent:#ff8a3d; --accent2:#ff5f6d;
+    --good:#2fae66; --bad:#e0483e;
+    --border: rgba(58,43,30,.12);
+  }
+  * { box-sizing: border-box; }
+  html, body{ height:100%; }
+  body{
+    margin:0;
+    font-family:"Hiragino Sans","Yu Gothic","Segoe UI",sans-serif;
+    background: linear-gradient(180deg,var(--bg1),var(--bg2));
+    color: var(--ink);
+    min-height:100%;
+    display:flex; flex-direction:column; align-items:center;
+    padding: 18px 12px 60px;
+  }
+  header{
+    width:100%; max-width:640px;
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin-bottom:14px; flex-wrap:wrap; row-gap:4px;
+  }
+  header h1{ font-size:18px; margin:0; font-weight:800; }
+  header .company{ font-size:11px; color:var(--sub); }
+
+  .statBar{
+    width:100%; max-width:640px;
+    display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;
+  }
+  .statChip{
+    flex:1 1 auto; background:var(--panel); border:1px solid var(--border);
+    border-radius:12px; padding:8px 14px; text-align:center;
+    box-shadow:0 2px 6px rgba(58,43,30,.06);
+  }
+  .statChip .label{ font-size:11px; color:var(--sub); }
+  .statChip .value{ font-size:20px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; }
+  .statChip.streak .value{ color:var(--accent2); }
+
+  .card{
+    width:100%; max-width:640px; background:var(--panel);
+    border-radius:20px; padding:26px 22px; box-shadow:0 8px 24px rgba(58,43,30,.10);
+    border:1px solid var(--border);
+  }
+
+  .diffBar{
+    display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:14px;
+  }
+  .diffLabel{ font-size:12px; color:var(--sub); margin-right:2px; }
+  .diffBtn{
+    padding:6px 12px; font-size:12px; font-weight:600; border-radius:999px;
+    background:var(--panel2); color:var(--sub); border:1px solid var(--border);
+  }
+  .diffBtn.active{
+    background: linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border-color:transparent;
+  }
+
+  .qCount{ font-size:12px; color:var(--sub); margin-bottom:6px; display:flex; justify-content:space-between; align-items:baseline; }
+  .timerVal{ font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums; }
+
+  .atejiBox{
+    text-align:center; padding:28px 10px; margin-bottom:18px;
+    background: var(--panel2); border-radius:16px;
+    border:1px dashed rgba(255,138,61,.5);
+  }
+  .atejiBox .caption{ font-size:12px; color:var(--sub); margin-bottom:10px; }
+  .atejiText{
+    font-size:clamp(30px, 9vw, 52px); font-weight:800; letter-spacing:.06em;
+    line-height:1.3; word-break:break-all;
+  }
+
+  .hintArea{ min-height:22px; text-align:center; font-size:13px; color:var(--sub); margin-bottom:14px; }
+  .hintArea .hintChip{
+    display:inline-block; background:#fff2df; border:1px solid rgba(255,138,61,.4);
+    border-radius:999px; padding:3px 12px; margin:2px 4px; color:#a15b1f; font-weight:600;
+  }
+
+  form{ display:flex; gap:8px; margin-bottom:12px; }
+  #answerInput{
+    flex:1 1 auto; font-size:18px; padding:12px 14px; border-radius:12px;
+    border:2px solid var(--border); outline:none; background:#fffdfa;
+  }
+  #answerInput:focus{ border-color: var(--accent); }
+  #answerInput.wrong{ border-color: var(--bad); animation: shake .3s; }
+  @keyframes shake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+  button{
+    font-family:inherit; font-weight:700; border:none; border-radius:12px;
+    cursor:pointer; transition: transform .1s ease, opacity .15s ease;
+  }
+  button:active{ transform: scale(.96); }
+  button:disabled{ opacity:.45; cursor:not-allowed; }
+
+  #submitBtn{
+    padding:12px 20px; font-size:16px; color:#fff;
+    background: linear-gradient(135deg,var(--accent),var(--accent2));
+  }
+
+  .rowBtns{ display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap; }
+  #hintBtn{
+    padding:9px 16px; font-size:13px; background:var(--panel2); color:#a15b1f;
+    border:1px solid rgba(255,138,61,.4);
+  }
+  #nextBtn{
+    padding:9px 18px; font-size:13px; background:var(--ink); color:#fff;
+    display:none;
+  }
+
+  .feedback{
+    margin-top:14px; padding:12px 14px; border-radius:12px; font-size:15px; font-weight:700;
+    display:none;
+  }
+  .feedback.show{ display:block; }
+  .feedback.correct{ background:rgba(47,174,102,.12); color:var(--good); }
+  .feedback.wrong{ background:rgba(224,72,62,.10); color:var(--bad); }
+  .feedback small{ display:block; font-weight:500; color:var(--ink); margin-top:4px; font-size:13px; }
+
+  footer{ margin-top:20px; font-size:11px; color:var(--sub); text-align:center; max-width:640px; }
+
+  /* ---- タイトル画面 ---- */
+  .titleScreen{ width:100%; display:flex; flex-direction:column; align-items:center; }
+  .titleCard{
+    width:100%; max-width:640px; background:var(--panel); border-radius:20px;
+    padding:44px 26px; text-align:center; box-shadow:0 8px 24px rgba(58,43,30,.10);
+    border:1px solid var(--border);
+  }
+  .titleGame{ font-size:clamp(26px, 7vw, 38px); margin:0 0 14px; font-weight:800; }
+  .titleDesc{ font-size:13px; color:var(--sub); line-height:1.7; margin:0 auto 24px; max-width:460px; }
+  .titleCard .diffBar{ justify-content:center; margin-bottom:10px; }
+  .titleBest{ font-size:12px; color:var(--sub); min-height:16px; margin-bottom:20px; }
+  .startBtn{
+    padding:14px 44px; font-size:17px; color:#fff; border-radius:999px;
+    background: linear-gradient(135deg,var(--accent),var(--accent2));
+  }
+
+  /* ---- ゲーム画面 ---- */
+  .gameScreen{ width:100%; display:flex; flex-direction:column; align-items:center; }
+  .backLink{
+    display:block; margin:14px auto 0; background:none; color:var(--sub);
+    font-size:12px; font-weight:600; text-decoration:underline; padding:4px;
+  }
+
+  /* ---- 対戦モード共通 ---- */
+  .modeBar{ display:flex; justify-content:center; gap:8px; margin-bottom:22px; flex-wrap:wrap; }
+  .modeBtn{
+    padding:9px 18px; font-size:13px; font-weight:700; border-radius:999px;
+    background:var(--panel2); color:var(--sub); border:1px solid var(--border);
+  }
+  .modeBtn.active{
+    background: linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border-color:transparent;
+  }
+  .setupRow{ display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  .presetBtn, .modeBtn2{
+    padding:6px 14px; font-size:12px; font-weight:600; border-radius:999px;
+    background:var(--panel2); color:var(--sub); border:1px solid var(--border);
+  }
+  .presetBtn.active, .modeBtn2.active{
+    background: linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border-color:transparent;
+  }
+  .turnBanner{
+    text-align:center; font-size:clamp(18px, 5vw, 24px); font-weight:800; margin-bottom:10px;
+    padding:10px; border-radius:12px; background:var(--panel2); color:var(--accent2);
+  }
+  .turnBanner.p2{ color:#3b7fd4; }
+  .battleStats{
+    display:flex; justify-content:space-between; gap:8px; font-size:13px; font-weight:700;
+    color:var(--sub); margin-bottom:10px; flex-wrap:wrap;
+  }
+  .battleStats span.p1{ color:var(--accent2); }
+  .battleStats span.p2{ color:#3b7fd4; }
+  .battleProgress{ text-align:center; font-size:12px; color:var(--sub); margin-bottom:10px; }
+  .resultScores{
+    display:flex; justify-content:center; gap:26px; margin:10px 0 22px; flex-wrap:wrap;
+  }
+  .resultScores .who{ font-size:13px; color:var(--sub); }
+  .resultScores .num{ font-size:32px; font-weight:800; color:var(--accent); }
+  .resultScores .p1 .num{ color:var(--accent2); }
+  .resultScores .p2 .num{ color:#3b7fd4; }
+  .soloResultScore{
+    font-size:clamp(40px, 12vw, 64px); font-weight:800; color:var(--accent);
+    margin:6px 0; font-variant-numeric:tabular-nums;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🈶 当て字クイズ</h1>
+  <span class="company">もぐもぐQA工房</span>
+</header>
+
+<div class="titleScreen" id="titleScreen">
+  <div class="titleCard">
+    <h2 class="titleGame">🈶 当て字クイズ</h2>
+    <p class="titleDesc">誰でも知っている言葉を、読みだけ合わせたランダムな漢字（当て字）に変換して出題します。同じ言葉でも毎回ちがう当て字になります。難易度を選んでスタートしてください。</p>
+    <div class="modeBar" id="playModeBar">
+      <button type="button" class="modeBtn" data-playmode="solo">🙋 ひとりで遊ぶ</button>
+      <button type="button" class="modeBtn" data-playmode="battle">⚔️ ふたりで対戦</button>
+    </div>
+    <div class="diffBar" id="diffBar">
+      <span class="diffLabel">難易度</span>
+      <button type="button" class="diffBtn" data-diff="random">おまかせ</button>
+      <button type="button" class="diffBtn" data-diff="easy">やさしい</button>
+      <button type="button" class="diffBtn" data-diff="normal">普通</button>
+      <button type="button" class="diffBtn" data-diff="hard">難しい</button>
+      <button type="button" class="diffBtn" data-diff="extreme">無敵</button>
+    </div>
+    <div class="titleBest" id="titleBest"></div>
+    <button type="button" id="startBtn" class="startBtn">▶ スタート</button>
+  </div>
+</div>
+
+<div class="gameScreen" id="gameScreen" style="display:none;">
+
+<div class="statBar">
+  <div class="statChip"><div class="label">スコア</div><div class="value" id="scoreVal">0</div></div>
+  <div class="statChip streak"><div class="label">連続正解</div><div class="value" id="streakVal">0</div></div>
+  <div class="statChip"><div class="label">進行</div><div class="value" id="progressVal">0/10</div></div>
+</div>
+
+<div class="card">
+  <div class="qCount" id="qLabel">第1問<span class="timerVal" id="timerVal"></span></div>
+
+  <div class="atejiBox">
+    <div class="caption">この当て字が表す言葉は？（ひらがなで回答／カタカナは不正解になります）</div>
+    <div class="atejiText" id="atejiText">――――</div>
+  </div>
+
+  <div class="hintArea" id="hintArea"></div>
+
+  <form id="answerForm" autocomplete="off">
+    <input type="text" id="answerInput" placeholder="ひらがなで入力…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button type="submit" id="submitBtn">回答</button>
+  </form>
+
+  <div class="rowBtns">
+    <button type="button" id="hintBtn">💡 ヒント</button>
+    <button type="button" id="nextBtn">次の問題 →</button>
+  </div>
+
+  <div class="feedback" id="feedback"></div>
+
+  <button type="button" id="backToTitleBtn" class="backLink">← タイトルへ戻る（難易度を選び直す）</button>
+</div>
+
+</div><!-- /gameScreen -->
+
+<div class="titleScreen" id="soloResultScreen" style="display:none;">
+  <div class="titleCard">
+    <h2 class="titleGame" id="soloResultTitle">🎉 ラウンド終了！</h2>
+    <div class="soloResultScore" id="soloResultScore">0点</div>
+    <p class="titleDesc" id="soloResultDetail">10問中0問正解／最大連続正解: 0</p>
+    <div class="titleBest" id="soloResultHighScore"></div>
+    <button type="button" id="soloRetryBtn" class="startBtn">🔁 もう一度挑戦する</button>
+    <button type="button" id="soloResultTitleBtn" class="backLink">← タイトルへ戻る</button>
+  </div>
+</div>
+
+<div class="titleScreen" id="battleSetupScreen" style="display:none;">
+  <div class="titleCard">
+    <h2 class="titleGame">⚔️ 対戦設定</h2>
+    <p class="titleDesc">プレイヤー1とプレイヤー2が交互に1問ずつ答えます。勝敗の決め方と難易度を選んでください。</p>
+
+    <div class="setupRow">
+      <span class="diffLabel">勝敗モード</span>
+      <button type="button" class="modeBtn2" data-winmode="count">問題数勝負</button>
+      <button type="button" class="modeBtn2" data-winmode="time">時間制限勝負</button>
+    </div>
+
+    <div class="setupRow" id="countPresetRow">
+      <span class="diffLabel">問題数（1人あたり）</span>
+      <button type="button" class="presetBtn" data-count="5">5問</button>
+      <button type="button" class="presetBtn" data-count="10">10問</button>
+      <button type="button" class="presetBtn" data-count="15">15問</button>
+    </div>
+    <div class="setupRow" id="timePresetRow" style="display:none;">
+      <span class="diffLabel">試合時間</span>
+      <button type="button" class="presetBtn" data-time="60">60秒</button>
+      <button type="button" class="presetBtn" data-time="90">90秒</button>
+      <button type="button" class="presetBtn" data-time="120">120秒</button>
+    </div>
+
+    <div class="diffBar">
+      <span class="diffLabel">難易度</span>
+      <button type="button" class="diffBtn" data-diff="random">おまかせ</button>
+      <button type="button" class="diffBtn" data-diff="easy">やさしい</button>
+      <button type="button" class="diffBtn" data-diff="normal">普通</button>
+      <button type="button" class="diffBtn" data-diff="hard">難しい</button>
+      <button type="button" class="diffBtn" data-diff="extreme">無敵</button>
+    </div>
+
+    <button type="button" id="battleStartBtn" class="startBtn">⚔️ 対戦スタート</button>
+    <button type="button" id="battleSetupBackBtn" class="backLink">← タイトルへ戻る</button>
+  </div>
+</div>
+
+<div class="gameScreen" id="battleScreen" style="display:none;">
+  <div class="card">
+    <div class="turnBanner" id="turnBanner">プレイヤー1のターン</div>
+    <div class="battleStats" id="battleStats">
+      <span class="p1" id="battleP1Stat">プレイヤー1: 0問正解</span>
+      <span class="p2" id="battleP2Stat">プレイヤー2: 0問正解</span>
+    </div>
+    <div class="battleProgress" id="battleProgress"></div>
+
+    <div class="atejiBox">
+      <div class="caption">この当て字が表す言葉は？（ひらがなで回答／カタカナは不正解になります）</div>
+      <div class="atejiText" id="battleAtejiText">――――</div>
+    </div>
+
+    <div class="hintArea" id="battleHintArea"></div>
+
+    <form id="battleAnswerForm" autocomplete="off">
+      <input type="text" id="battleAnswerInput" placeholder="ひらがなで入力…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit" id="battleSubmitBtn">回答</button>
+    </form>
+
+    <div class="rowBtns">
+      <button type="button" id="battleHintBtn">💡 ヒント</button>
+      <button type="button" id="battleNextBtn">次のプレイヤーへ →</button>
+    </div>
+
+    <div class="feedback" id="battleFeedback"></div>
+
+    <button type="button" id="battleQuitBtn" class="backLink">← 対戦をやめてタイトルへ</button>
+  </div>
+</div>
+
+<div class="titleScreen" id="resultScreen" style="display:none;">
+  <div class="titleCard">
+    <h2 class="titleGame" id="resultTitle">🏆 プレイヤー1の勝ち！</h2>
+    <div class="resultScores" id="resultScores">
+      <div class="p1"><div class="who">プレイヤー1</div><div class="num" id="resultP1Num">0</div></div>
+      <div class="p2"><div class="who">プレイヤー2</div><div class="num" id="resultP2Num">0</div></div>
+    </div>
+    <button type="button" id="rematchBtn" class="startBtn">🔁 もう一度対戦する</button>
+    <button type="button" id="resultTitleBtn" class="backLink">← タイトルへ戻る</button>
+  </div>
+</div>
+
+<footer>誰でも知っている言葉を、読みだけ合わせたランダムな漢字（当て字）に変換して出題します。同じ言葉でも毎回ちがう当て字になります。</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* =========================================================
+   * 1. 単語データ（30〜40語・カテゴリ／本来の表記つき）
+   * ========================================================= */
+  const WORDS = [
+    { reading:"りんご", label:"林檎（りんご）", category:"食べ物" },
+    { reading:"みかん", label:"蜜柑（みかん）", category:"食べ物" },
+    { reading:"すいか", label:"西瓜（すいか）", category:"食べ物" },
+    { reading:"すし", label:"寿司（すし）", category:"食べ物" },
+    { reading:"うどん", label:"うどん", category:"食べ物" },
+    { reading:"たこやき", label:"たこ焼き", category:"食べ物" },
+    { reading:"おにぎり", label:"おにぎり", category:"食べ物" },
+    { reading:"らーめん", label:"ラーメン", category:"食べ物" },
+    { reading:"けーき", label:"ケーキ", category:"食べ物" },
+    { reading:"かれー", label:"カレー", category:"食べ物" },
+    { reading:"ぎゅうにゅう", label:"牛乳", category:"飲み物" },
+    { reading:"ふじさん", label:"富士山", category:"地名" },
+    { reading:"とうきょう", label:"東京", category:"地名" },
+    { reading:"おおさか", label:"大阪", category:"地名" },
+    { reading:"ほっかいどう", label:"北海道", category:"都道府県" },
+    { reading:"おきなわ", label:"沖縄", category:"地名" },
+    { reading:"とうきょうたわー", label:"東京タワー", category:"建造物" },
+    { reading:"しんかんせん", label:"新幹線", category:"乗り物" },
+    { reading:"ひこうき", label:"飛行機", category:"乗り物" },
+    { reading:"でんしゃ", label:"電車", category:"乗り物" },
+    { reading:"おんせん", label:"温泉", category:"場所" },
+    { reading:"はなび", label:"花火", category:"イベント" },
+    { reading:"さくら", label:"桜", category:"自然" },
+    { reading:"たいよう", label:"太陽", category:"自然" },
+    { reading:"にんじゃ", label:"忍者", category:"文化" },
+    { reading:"りきし", label:"力士", category:"文化" },
+    { reading:"かぶき", label:"歌舞伎", category:"文化" },
+    { reading:"おんがく", label:"音楽", category:"文化" },
+    { reading:"どらえもん", label:"ドラえもん", category:"キャラクター" },
+    { reading:"きたろう", label:"鬼太郎", category:"キャラクター" },
+    { reading:"ととろ", label:"トトロ（となりのトトロ）", category:"キャラクター" },
+    { reading:"うるとらまん", label:"ウルトラマン", category:"キャラクター" },
+    { reading:"たぬき", label:"狸（たぬき）", category:"どうぶつ" },
+    { reading:"ぞう", label:"象（ぞう）", category:"どうぶつ" },
+    { reading:"きつね", label:"狐（きつね）", category:"どうぶつ" },
+    { reading:"うさぎ", label:"兎（うさぎ）", category:"どうぶつ" },
+
+    // ---- 都道府県（北海道は既存の地名エントリを流用。46件を新規追加） ----
+    { reading:"あおもりけん", label:"青森県", category:"都道府県" },
+    { reading:"いわてけん", label:"岩手県", category:"都道府県" },
+    { reading:"みやぎけん", label:"宮城県", category:"都道府県" },
+    { reading:"あきたけん", label:"秋田県", category:"都道府県" },
+    { reading:"やまがたけん", label:"山形県", category:"都道府県" },
+    { reading:"ふくしまけん", label:"福島県", category:"都道府県" },
+    { reading:"いばらきけん", label:"茨城県", category:"都道府県" },
+    { reading:"とちぎけん", label:"栃木県", category:"都道府県" },
+    { reading:"ぐんまけん", label:"群馬県", category:"都道府県" },
+    { reading:"さいたまけん", label:"埼玉県", category:"都道府県" },
+    { reading:"ちばけん", label:"千葉県", category:"都道府県" },
+    { reading:"とうきょうと", label:"東京都", category:"都道府県" },
+    { reading:"かながわけん", label:"神奈川県", category:"都道府県" },
+    { reading:"にいがたけん", label:"新潟県", category:"都道府県" },
+    { reading:"とやまけん", label:"富山県", category:"都道府県" },
+    { reading:"いしかわけん", label:"石川県", category:"都道府県" },
+    { reading:"ふくいけん", label:"福井県", category:"都道府県" },
+    { reading:"やまなしけん", label:"山梨県", category:"都道府県" },
+    { reading:"ながのけん", label:"長野県", category:"都道府県" },
+    { reading:"ぎふけん", label:"岐阜県", category:"都道府県" },
+    { reading:"しずおかけん", label:"静岡県", category:"都道府県" },
+    { reading:"あいちけん", label:"愛知県", category:"都道府県" },
+    { reading:"みえけん", label:"三重県", category:"都道府県" },
+    { reading:"しがけん", label:"滋賀県", category:"都道府県" },
+    { reading:"きょうとふ", label:"京都府", category:"都道府県" },
+    { reading:"おおさかふ", label:"大阪府", category:"都道府県" },
+    { reading:"ひょうごけん", label:"兵庫県", category:"都道府県" },
+    { reading:"ならけん", label:"奈良県", category:"都道府県" },
+    { reading:"わかやまけん", label:"和歌山県", category:"都道府県" },
+    { reading:"とっとりけん", label:"鳥取県", category:"都道府県" },
+    { reading:"しまねけん", label:"島根県", category:"都道府県" },
+    { reading:"おかやまけん", label:"岡山県", category:"都道府県" },
+    { reading:"ひろしまけん", label:"広島県", category:"都道府県" },
+    { reading:"やまぐちけん", label:"山口県", category:"都道府県" },
+    { reading:"とくしまけん", label:"徳島県", category:"都道府県" },
+    { reading:"かがわけん", label:"香川県", category:"都道府県" },
+    { reading:"えひめけん", label:"愛媛県", category:"都道府県" },
+    { reading:"こうちけん", label:"高知県", category:"都道府県" },
+    { reading:"ふくおかけん", label:"福岡県", category:"都道府県" },
+    { reading:"さがけん", label:"佐賀県", category:"都道府県" },
+    { reading:"ながさきけん", label:"長崎県", category:"都道府県" },
+    { reading:"くまもとけん", label:"熊本県", category:"都道府県" },
+    { reading:"おおいたけん", label:"大分県", category:"都道府県" },
+    { reading:"みやざきけん", label:"宮崎県", category:"都道府県" },
+    { reading:"かごしまけん", label:"鹿児島県", category:"都道府県" },
+    { reading:"おきなわけん", label:"沖縄県", category:"都道府県" },
+
+    // ---- 国名（72件・パ行を含む国は除外） ----
+    { reading:"あめりか", label:"アメリカ", category:"国名" },
+    { reading:"ちゅうごく", label:"中国", category:"国名" },
+    { reading:"かんこく", label:"韓国", category:"国名" },
+    { reading:"いぎりす", label:"イギリス", category:"国名" },
+    { reading:"ふらんす", label:"フランス", category:"国名" },
+    { reading:"どいつ", label:"ドイツ", category:"国名" },
+    { reading:"いたりあ", label:"イタリア", category:"国名" },
+    { reading:"ろしあ", label:"ロシア", category:"国名" },
+    { reading:"ぶらじる", label:"ブラジル", category:"国名" },
+    { reading:"かなだ", label:"カナダ", category:"国名" },
+    { reading:"おーすとらりあ", label:"オーストラリア", category:"国名" },
+    { reading:"いんど", label:"インド", category:"国名" },
+    { reading:"いんどねしあ", label:"インドネシア", category:"国名" },
+    { reading:"たい", label:"タイ", category:"国名" },
+    { reading:"べとなむ", label:"ベトナム", category:"国名" },
+    { reading:"かんぼじあ", label:"カンボジア", category:"国名" },
+    { reading:"まれーしあ", label:"マレーシア", category:"国名" },
+    { reading:"もんごる", label:"モンゴル", category:"国名" },
+    { reading:"とるこ", label:"トルコ", category:"国名" },
+    { reading:"さうじあらびあ", label:"サウジアラビア", category:"国名" },
+    { reading:"あるぜんちん", label:"アルゼンチン", category:"国名" },
+    { reading:"めきしこ", label:"メキシコ", category:"国名" },
+    { reading:"のるうぇー", label:"ノルウェー", category:"国名" },
+    { reading:"すうぇーでん", label:"スウェーデン", category:"国名" },
+    { reading:"でんまーく", label:"デンマーク", category:"国名" },
+    { reading:"おらんだ", label:"オランダ", category:"国名" },
+    { reading:"べるぎー", label:"ベルギー", category:"国名" },
+    { reading:"すいす", label:"スイス", category:"国名" },
+    { reading:"おーすとりあ", label:"オーストリア", category:"国名" },
+    { reading:"ぎりしゃ", label:"ギリシャ", category:"国名" },
+    { reading:"あいるらんど", label:"アイルランド", category:"国名" },
+    { reading:"ふぃんらんど", label:"フィンランド", category:"国名" },
+    { reading:"けにあ", label:"ケニア", category:"国名" },
+    { reading:"みなみあふりか", label:"南アフリカ", category:"国名" },
+    { reading:"もろっこ", label:"モロッコ", category:"国名" },
+    { reading:"いすらえる", label:"イスラエル", category:"国名" },
+    { reading:"きゅーば", label:"キューバ", category:"国名" },
+    { reading:"ころんびあ", label:"コロンビア", category:"国名" },
+    { reading:"ちり", label:"チリ", category:"国名" },
+    { reading:"べねずえら", label:"ベネズエラ", category:"国名" },
+    { reading:"にゅーじーらんど", label:"ニュージーランド", category:"国名" },
+    { reading:"みゃんまー", label:"ミャンマー", category:"国名" },
+    { reading:"らおす", label:"ラオス", category:"国名" },
+    { reading:"すりらんか", label:"スリランカ", category:"国名" },
+    { reading:"ばんぐらでしゅ", label:"バングラデシュ", category:"国名" },
+    { reading:"あふがにすたん", label:"アフガニスタン", category:"国名" },
+    { reading:"かたーる", label:"カタール", category:"国名" },
+    { reading:"くうぇーと", label:"クウェート", category:"国名" },
+    { reading:"よるだん", label:"ヨルダン", category:"国名" },
+    { reading:"ればのん", label:"レバノン", category:"国名" },
+    { reading:"いらん", label:"イラン", category:"国名" },
+    { reading:"いらく", label:"イラク", category:"国名" },
+    { reading:"じゃまいか", label:"ジャマイカ", category:"国名" },
+    { reading:"うるぐあい", label:"ウルグアイ", category:"国名" },
+    { reading:"ぼりびあ", label:"ボリビア", category:"国名" },
+    { reading:"えくあどる", label:"エクアドル", category:"国名" },
+    { reading:"あいすらんど", label:"アイスランド", category:"国名" },
+    { reading:"はんがりー", label:"ハンガリー", category:"国名" },
+    { reading:"ちぇこ", label:"チェコ", category:"国名" },
+    { reading:"るーまにあ", label:"ルーマニア", category:"国名" },
+    { reading:"ぶるがりあ", label:"ブルガリア", category:"国名" },
+    { reading:"くろあちあ", label:"クロアチア", category:"国名" },
+    { reading:"うくらいな", label:"ウクライナ", category:"国名" },
+    { reading:"ないじぇりあ", label:"ナイジェリア", category:"国名" },
+    { reading:"がーな", label:"ガーナ", category:"国名" },
+    { reading:"ちゅにじあ", label:"チュニジア", category:"国名" },
+    { reading:"あるじぇりあ", label:"アルジェリア", category:"国名" },
+    { reading:"しりあ", label:"シリア", category:"国名" },
+    { reading:"たいわん", label:"台湾", category:"国名" },
+    { reading:"ばちかん", label:"バチカン", category:"国名" },
+    { reading:"もなこ", label:"モナコ", category:"国名" },
+    { reading:"るくせんぶるく", label:"ルクセンブルク", category:"国名" },
+
+    // ---- 食べ物（既存10語に40語を追加、計50語） ----
+    { reading:"ぎょうざ", label:"餃子", category:"食べ物" },
+    { reading:"やきそば", label:"焼きそば", category:"食べ物" },
+    { reading:"おこのみやき", label:"お好み焼き", category:"食べ物" },
+    { reading:"なっとう", label:"納豆", category:"食べ物" },
+    { reading:"みそしる", label:"味噌汁", category:"食べ物" },
+    { reading:"とんかつ", label:"とんかつ", category:"食べ物" },
+    { reading:"からあげ", label:"唐揚げ", category:"食べ物" },
+    { reading:"すきやき", label:"すき焼き", category:"食べ物" },
+    { reading:"しゃぶしゃぶ", label:"しゃぶしゃぶ", category:"食べ物" },
+    { reading:"おでん", label:"おでん", category:"食べ物" },
+    { reading:"そうめん", label:"素麺", category:"食べ物" },
+    { reading:"いなりずし", label:"いなり寿司", category:"食べ物" },
+    { reading:"たいやき", label:"たい焼き", category:"食べ物" },
+    { reading:"どらやき", label:"どら焼き", category:"食べ物" },
+    { reading:"だいふく", label:"大福", category:"食べ物" },
+    { reading:"ようかん", label:"羊羹", category:"食べ物" },
+    { reading:"まんじゅう", label:"饅頭", category:"食べ物" },
+    { reading:"せんべい", label:"せんべい", category:"食べ物" },
+    { reading:"わがし", label:"和菓子", category:"食べ物" },
+    { reading:"ちょこれーと", label:"チョコレート", category:"食べ物" },
+    { reading:"あいすくりーむ", label:"アイスクリーム", category:"食べ物" },
+    { reading:"どうなつ", label:"ドーナツ", category:"食べ物" },
+    { reading:"はんばーがー", label:"ハンバーガー", category:"食べ物" },
+    { reading:"さんどいっち", label:"サンドイッチ", category:"食べ物" },
+    { reading:"おむらいす", label:"オムライス", category:"食べ物" },
+    { reading:"ちゃーはん", label:"チャーハン", category:"食べ物" },
+    { reading:"ぶどう", label:"葡萄", category:"食べ物" },
+    { reading:"なし", label:"梨", category:"食べ物" },
+    { reading:"もも", label:"桃", category:"食べ物" },
+    { reading:"かき", label:"柿", category:"食べ物" },
+    { reading:"いちご", label:"苺", category:"食べ物" },
+    { reading:"ばなな", label:"バナナ", category:"食べ物" },
+    { reading:"めろん", label:"メロン", category:"食べ物" },
+    { reading:"くり", label:"栗", category:"食べ物" },
+    { reading:"じゃがいも", label:"じゃがいも", category:"食べ物" },
+    { reading:"にんじん", label:"人参", category:"食べ物" },
+    { reading:"たまねぎ", label:"玉ねぎ", category:"食べ物" },
+    { reading:"きゅうり", label:"胡瓜", category:"食べ物" },
+    { reading:"とまと", label:"トマト", category:"食べ物" },
+    { reading:"だいこん", label:"大根", category:"食べ物" },
+
+    // ---- どうぶつ（既存4語に50語を追加、計54語） ----
+    { reading:"いぬ", label:"犬", category:"どうぶつ" },
+    { reading:"ねこ", label:"猫", category:"どうぶつ" },
+    { reading:"うま", label:"馬", category:"どうぶつ" },
+    { reading:"うし", label:"牛", category:"どうぶつ" },
+    { reading:"ひつじ", label:"羊", category:"どうぶつ" },
+    { reading:"やぎ", label:"山羊", category:"どうぶつ" },
+    { reading:"ぶた", label:"豚", category:"どうぶつ" },
+    { reading:"にわとり", label:"鶏", category:"どうぶつ" },
+    { reading:"あひる", label:"家鴨", category:"どうぶつ" },
+    { reading:"きりん", label:"麒麟", category:"どうぶつ" },
+    { reading:"らいおん", label:"ライオン", category:"どうぶつ" },
+    { reading:"とら", label:"虎", category:"どうぶつ" },
+    { reading:"くま", label:"熊", category:"どうぶつ" },
+    { reading:"しか", label:"鹿", category:"どうぶつ" },
+    { reading:"さる", label:"猿", category:"どうぶつ" },
+    { reading:"りす", label:"栗鼠", category:"どうぶつ" },
+    { reading:"かば", label:"河馬", category:"どうぶつ" },
+    { reading:"さい", label:"犀", category:"どうぶつ" },
+    { reading:"しまうま", label:"縞馬", category:"どうぶつ" },
+    { reading:"ごりら", label:"ゴリラ", category:"どうぶつ" },
+    { reading:"こあら", label:"コアラ", category:"どうぶつ" },
+    { reading:"かんがるー", label:"カンガルー", category:"どうぶつ" },
+    { reading:"なまけもの", label:"怠け者", category:"どうぶつ" },
+    { reading:"はりねずみ", label:"針鼠", category:"どうぶつ" },
+    { reading:"もぐら", label:"土竜", category:"どうぶつ" },
+    { reading:"こうもり", label:"蝙蝠", category:"どうぶつ" },
+    { reading:"くじら", label:"鯨", category:"どうぶつ" },
+    { reading:"いるか", label:"海豚", category:"どうぶつ" },
+    { reading:"さめ", label:"鮫", category:"どうぶつ" },
+    { reading:"わに", label:"鰐", category:"どうぶつ" },
+    { reading:"かめ", label:"亀", category:"どうぶつ" },
+    { reading:"へび", label:"蛇", category:"どうぶつ" },
+    { reading:"とかげ", label:"蜥蜴", category:"どうぶつ" },
+    { reading:"かえる", label:"蛙", category:"どうぶつ" },
+    { reading:"かたつむり", label:"蝸牛", category:"どうぶつ" },
+    { reading:"ちょう", label:"蝶", category:"どうぶつ" },
+    { reading:"とんぼ", label:"蜻蛉", category:"どうぶつ" },
+    { reading:"せみ", label:"蝉", category:"どうぶつ" },
+    { reading:"くわがた", label:"鍬形", category:"どうぶつ" },
+    { reading:"かぶとむし", label:"兜虫", category:"どうぶつ" },
+    { reading:"てんとうむし", label:"てんとう虫", category:"どうぶつ" },
+    { reading:"みつばち", label:"蜜蜂", category:"どうぶつ" },
+    { reading:"あり", label:"蟻", category:"どうぶつ" },
+    { reading:"くも", label:"蜘蛛", category:"どうぶつ" },
+    { reading:"わし", label:"鷲", category:"どうぶつ" },
+    { reading:"つる", label:"鶴", category:"どうぶつ" },
+    { reading:"すずめ", label:"雀", category:"どうぶつ" },
+    { reading:"からす", label:"烏", category:"どうぶつ" },
+    { reading:"かも", label:"鴨", category:"どうぶつ" },
+    { reading:"ふくろう", label:"梟", category:"どうぶつ" },
+
+    // ---- スポーツ（新カテゴリ・28語） ----
+    { reading:"やきゅう", label:"野球", category:"スポーツ" },
+    { reading:"さっかー", label:"サッカー", category:"スポーツ" },
+    { reading:"ばすけっとぼーる", label:"バスケットボール", category:"スポーツ" },
+    { reading:"ばれーぼーる", label:"バレーボール", category:"スポーツ" },
+    { reading:"たっきゅう", label:"卓球", category:"スポーツ" },
+    { reading:"たいそう", label:"体操", category:"スポーツ" },
+    { reading:"すいえい", label:"水泳", category:"スポーツ" },
+    { reading:"じゅうどう", label:"柔道", category:"スポーツ" },
+    { reading:"けんどう", label:"剣道", category:"スポーツ" },
+    { reading:"からて", label:"空手", category:"スポーツ" },
+    { reading:"すもう", label:"相撲", category:"スポーツ" },
+    { reading:"らぐびー", label:"ラグビー", category:"スポーツ" },
+    { reading:"ごるふ", label:"ゴルフ", category:"スポーツ" },
+    { reading:"てにす", label:"テニス", category:"スポーツ" },
+    { reading:"すけーと", label:"スケート", category:"スポーツ" },
+    { reading:"すきー", label:"スキー", category:"スポーツ" },
+    { reading:"まらそん", label:"マラソン", category:"スポーツ" },
+    { reading:"じてんしゃ", label:"自転車競技", category:"スポーツ" },
+    { reading:"ぼーりんぐ", label:"ボーリング", category:"スポーツ" },
+    { reading:"びりやーど", label:"ビリヤード", category:"スポーツ" },
+    { reading:"あーちぇりー", label:"アーチェリー", category:"スポーツ" },
+    { reading:"れすりんぐ", label:"レスリング", category:"スポーツ" },
+    { reading:"ぼくしんぐ", label:"ボクシング", category:"スポーツ" },
+    { reading:"あいすほっけー", label:"アイスホッケー", category:"スポーツ" },
+    { reading:"さーふぃん", label:"サーフィン", category:"スポーツ" },
+    { reading:"すのーぼーど", label:"スノーボード", category:"スポーツ" },
+    { reading:"ばどみんとん", label:"バドミントン", category:"スポーツ" },
+    { reading:"はんどぼーる", label:"ハンドボール", category:"スポーツ" },
+  ];
+
+  /* =========================================================
+   * 2. 当て字生成ロジック
+   *    - 読みを1〜2モーラに貪欲分割
+   *    - 各まとまりに対応する常用漢字候補からランダムに当てる
+   *    - 候補が無いモーラ（半濁音など）はひらがなのまま残す
+   * ========================================================= */
+  const ONE_MORA = {
+    あ:["亜","阿","吾"], い:["意","異","衣","井","亥"], う:["宇","烏","卯","得","鵜"], え:["絵","恵","江"], お:["尾","雄","央","緒","苧"],
+    か:["可","歌","家","加","火","珂"], き:["気","木","黄","貴","稀"], く:["九","句","苦","区","玖"], け:["毛","家","景","気","卦"], こ:["子","粉","古","湖","糊"],
+    が:["我","画","賀","雅","蛾"], ぎ:["技","義","議","擬","蟻"], ぐ:["具","愚","虞"], げ:["下","夏","外"], ご:["五","語","御","午","醐"],
+    さ:["差","左","砂","再","沙"], し:["詩","四","死","紙","屍"], す:["州","酢","素","巣","洲"], せ:["世","瀬","施","是"], そ:["素","祖","曽","狙"],
+    ざ:["座","挫"], じ:["字","寺","治","地","而"], ず:["図","頭","豆"], ぜ:["是","全"], ぞ:["曽","蔵"],
+    た:["田","多","他","太","汰"], ち:["千","地","知","治"], つ:["津","都","柘"], て:["手","梯"], と:["都","徒","渡","屠"],
+    だ:["打","駄","妥"], ぢ:[], づ:[], で:["出"], ど:["土","度","努","怒","呶"],
+    な:["名","菜","奈","那","儺"], に:["二","荷","似","尼","弐"], ぬ:[], ね:["音","根","値","禰"], の:["野","乃","之"],
+    は:["葉","歯","派","波","覇"], ひ:["日","火","比","緋"], ふ:["富","布","不","腐","麩"], へ:["経","屁"], ほ:["帆","穂","保","輔"],
+    ば:["場","馬","婆"], び:["美","備","微","眉"], ぶ:["部","無","武","蕪"], べ:["辺"], ぼ:["母","坊","暴"],
+    ぱ:[], ぴ:[], ぷ:[], ぺ:[], ぽ:[],
+    ま:["真","間","魔"], み:["実","見","身","巳"], む:["無","夢","六"], め:["目","女","芽"], も:["藻","喪","茂"],
+    や:["屋","矢","弥","冶"], ゆ:["由","油","湯"], よ:["世","予","余","輿"],
+    ら:["良","羅","等","螺"], り:["里","理","利","梨","李"], る:["留","瑠"], れ:["例","礼"], ろ:["路","呂","炉","櫓"],
+    わ:["和","輪","話","倭"], を:[], ん:[],
+    しゃ:["者","写","舎","遮"], しゅ:["手","主","種"], しょ:["書","所","初"],
+    ちゃ:["茶","着"], ちゅ:[], ちょ:["著","貯","緒"],
+    じゃ:["蛇","邪","闍"], じゅ:["受","授","樹"], じょ:["女","助","序"],
+    きゃ:[], きゅ:[], きょ:["京","居","巨"],
+    ぎゃ:[], ぎゅ:[], ぎょ:["魚","漁"],
+    にゃ:[], にゅ:[], にょ:[],
+    ひゃ:[], ひゅ:[], ひょ:["表","俵"],
+    びゃ:[], びゅ:[], びょ:[],
+    ぴゃ:[], ぴゅ:[], ぴょ:[],
+    みゃ:[], みゅ:[], みょ:[],
+    りゃ:[], りゅ:[], りょ:["旅","慮","虜"],
+    // 外来語特有の拗音（フィンランド／チェコ／ナイジェリア等の国名で使用）。
+    // 対応する常用漢字が実質存在しないため、意図的に空のまま＝ひらがな表記に残す。
+    ふぁ:[], ふぃ:[], ふぇ:[], ふぉ:[],
+    てぃ:[], でぃ:[],
+    うぃ:[], うぇ:[], うぉ:[],
+    ゔぁ:[], ゔぃ:[], ゔ:[], ゔぇ:[], ゔぉ:[],
+    ちぇ:[], じぇ:[], しぇ:[],
+  };
+
+  const TWO_MORA = {
+    あん:["安","案","暗"], かん:["缶","間","寒","漢","檻"], がん:["岸","願","丸"], きん:["金","近","筋"], ぎん:["銀"],
+    くん:["君","訓"], ぐん:["群","軍"], けん:["犬","県","健","件"], げん:["元","原","言"], こん:["今","紺","混"], ごん:["言","権"],
+    さん:["三","山","参","産","撒"], ざん:["残","斬"], しん:["心","新","真","信","蜃"], じん:["人","仁","陣"], すん:["寸"],
+    せん:["千","線","先","船","羨"], ぜん:["前","全","善"], そん:["村","損","尊"], ぞん:["存"],
+    たん:["炭","短","単","反"], だん:["段","男","団"], ちん:["珍","賃","沈"], つん:[], てん:["天","点","店"],
+    でん:["田","伝","電","澱"], とん:["屯","豚"], どん:["丼","鈍","呑"], なん:["南","難","軟"], にん:["人","忍","認","稔"],
+    ぬん:[], ねん:["年","念"], のん:[], はん:["半","反","犯","判"], ばん:["番","晩","板"], ぱん:[],
+    ひん:["品","貧"], びん:["便","瓶","敏"], ぴん:[], ふん:["分","粉","噴"], ぶん:["文","分"], ぷん:[],
+    へん:["辺","変","編"], べん:["便","弁"], ぺん:[], ほん:["本","反"], ぼん:["盆","凡"], ぽん:[],
+    まん:["万","満","漫","蔓"], みん:["民","眠"], むん:[], めん:["面","綿","麺"], もん:["門","文","紋","悶"],
+    やん:[], ゆん:[], よん:["四"], らん:["乱","蘭","覧"], りん:["林","輪","倫","厘","燐"], るん:[], れん:["連","恋","練"],
+    ろん:["論"], わん:["湾","椀"],
+    こう:["校","高","光","好","幸","港","恍"], とう:["東","島","冬","当","答","橙"], どう:["道","同","動","堂","撞"],
+    のう:["能","農","脳"], ほう:["方","法","放"], ぼう:["棒","防","忘"], もう:["毛","猛","盲"], ろう:["老","朗","労","蝋"],
+    そう:["草","早","走","相"], ぞう:["象","造","蔵"], おう:["王","央","応"], きゅう:["九","休","急","球"],
+    ぎゅう:["牛"], きょう:["京","強","教","橋","饗"], ぎょう:["行","形","業"], しゅう:["週","州","秋","集"],
+    じゅう:["十","住","重","中"], しょう:["小","少","正","消"], じょう:["上","場","城","状"],
+    ちゅう:["中","注","昼","虫"], ちょう:["町","長","鳥","調"], にゅう:["入","乳"], にょう:["尿"],
+    ひょう:["表","票","評"], びょう:["病","秒","苗"], みょう:["明","妙","名"], りょう:["料","両","漁","量"],
+    えい:["英","映","永"], けい:["形","計","景"], げい:["芸","迎"], せい:["生","星","正","晴"], ぜい:["税"],
+    てい:["低","定","庭"], でい:["泥"], ねい:["寧"], へい:["兵","平","閉"], べい:["米"], めい:["名","命","明"],
+    れい:["礼","令","冷","例"], かい:["会","回","海","界","廻"], がい:["外","害","街"], さい:["才","再","最","菜"],
+    ざい:["材","財","在"], たい:["体","対","大","太","頽"], だい:["台","大","代","題"], ない:["内","南"],
+    はい:["配","拝","背"], ばい:["倍","売","梅"], まい:["毎","米","舞"], らい:["来","雷","礼"], わい:["和"],
+    きゃく:["客","脚","却"], ひゃく:["百"], りゃく:["略"],
+  };
+
+  const SMALL_COMBINE = new Set(["ゃ","ゅ","ょ","ぁ","ぃ","ぅ","ぇ","ぉ"]);
+
+  function toMorae(reading){
+    const chars = Array.from(reading);
+    const morae = [];
+    for(const ch of chars){
+      if(SMALL_COMBINE.has(ch) && morae.length>0){
+        morae[morae.length-1] += ch;
+      } else {
+        morae.push(ch);
+      }
+    }
+    return morae;
+  }
+
+  function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  /* ---------------------------------------------------------
+   * 2b. 難易度タグ（候補漢字ごとに「見た目の簡単さ」を判定する）
+   *   やさしい　= 小学校低学年で習うレベルの、見るからに簡単な字（変更なし）
+   *   普通　　　= 漢検3級相当の目安（中学卒業程度までの常用漢字。日常でよく見る字）
+   *   難しい　　= 漢検2級相当の目安（常用漢字2136字の中でも画数が多い・やや見慣れない字）
+   *   無敵　　　= 漢検1級相当の目安（常用漢字の枠を超えた、日常ではまず見ない難読漢字）
+   *   ※ 公式の漢検配当表と完全一致はしていない、体感ベースの目安。
+   *   「無敵」はEXTREME_KANJIとして新規に非常用の難読漢字を追加したもの（既存の候補配列に
+   *   1文字ずつ追加しているだけなので、モーラの区切り方＝チャンク数には影響しない）。
+   * --------------------------------------------------------- */
+  const EASY_KANJI = new Set([
+    "絵","可","歌","家","加","火","気","木","黄","九","句","区","毛","古","湖","子","画","五","語","午",
+    "下","夏","外","左","紙","四","字","寺","地","図","豆","全","田","多","太","知","手","出","土","名",
+    "二","荷","音","根","野","葉","歯","波","日","比","場","馬","美","間","実","見","身","六","目","女",
+    "屋","矢","由","油","湯","予","良","等","里","理","利","礼","路","和","輪","話","写","主","種","書",
+    "所","初","茶","受","助","京","魚","表","旅",
+    "安","暗","寒","岸","丸","金","近","銀","君","県","原","言","今","三","山","産","心","新","線","先",
+    "船","前","村","短","反","男","天","点","店","伝","電","南","年","半","番","分","文","本","万","面",
+    "林","連","練","校","高","光","幸","港","東","島","冬","当","答","道","同","動","農","方","放","草",
+    "早","走","象","王","休","急","球","牛","強","教","橋","行","形","業","週","秋","集","十","住","重",
+    "中","小","少","正","消","上","注","昼","虫","町","長","鳥","調","入","病","秒","明","料","両","計",
+    "生","星","晴","低","定","庭","平","米","命","冷","会","回","海","界","才","再","大","対","体","代",
+    "題","内","配","倍","売","毎","来","百","客",
+  ]);
+  const HARD_KANJI = new Set([
+    "阿","烏","卯","緒","貴","義","議","擬","愚","虞","御","瀬","施","是","曽","狙","挫","梯","駄","妥",
+    "奈","那","尼","乃","之","腐","屁","婆","微","暴","魔","喪","茂","藻","弥","羅","呂","炉","著","貯",
+    "蛇","邪","樹","巨","慮","虜","俵","紺","権","斬","尊","存","珍","賃","沈","屯","豚","丼","鈍","難",
+    "軟","忍","認","貧","瓶","敏","噴","凡","盆","漫","眠","紋","蘭","覧","倫","厘","論","湾","椀","脳",
+    "能","棒","猛","盲","朗","状","尿","評","妙","迎","税","寧","令","拝","背","舞","雷","脚","却","略",
+    "序","雅","賀","泥",
+  ]);
+  // 「無敵」用に新規追加した、常用漢字の枠を超えた難読漢字（漢検1級相当の目安）
+  const EXTREME_KANJI = new Set([
+    "亥","鵜","苧","珂","稀","玖","卦","糊","蛾","蟻","醐","沙","屍","洲","而","汰","柘","屠","呶","儺","弐",
+    "禰","覇","緋","麩","輔","眉","蕪","巳","冶","輿","螺","李","瑠","櫓","倭","遮","闍",
+    "檻","撒","蜃","羨","澱","呑","稔","蔓","麺","悶","燐","恍","橙","撞","蝋","饗","廻","頽",
+  ]);
+  function diffOf(kanji){
+    if(EXTREME_KANJI.has(kanji)) return "extreme";
+    if(EASY_KANJI.has(kanji)) return "easy";
+    if(HARD_KANJI.has(kanji)) return "hard";
+    return "normal";
+  }
+  // 指定難易度で候補を絞り込む。該当タグの候補が1つも無いモーラは、
+  // 「近い難易度」から順にフォールバックする（例：やさしいで候補が無ければ
+  // まず普通→難しい→無敵の順に探す）。こうしないと、たとえば「やさしい」を
+  // 選んでいるのに候補が薄いモーラだけ「無敵」の激ムズ漢字が紛れ込む、という
+  // 逆転現象が起きてしまうため。
+  const FALLBACK_ORDER = {
+    easy:    ["easy", "normal", "hard", "extreme"],
+    normal:  ["normal", "easy", "hard", "extreme"],
+    hard:    ["hard", "extreme", "normal", "easy"],
+    extreme: ["extreme", "hard", "normal", "easy"],
+  };
+  function filterPool(cands, difficulty){
+    if(!difficulty || difficulty === "random") return cands;
+    const order = FALLBACK_ORDER[difficulty] || [difficulty];
+
+    // 「やさしい」だけは、最初に候補が見つかった段階でそこだけを使う（従来どおりの
+    // 厳密フォールバック）。これは「やさしい」で候補が薄いモーラのために「無敵」の
+    // 難読漢字が紛れ込む事態を絶対に避けたいため（＝一番大事な安全側の保証）。
+    if(difficulty === "easy"){
+      for(const tier of order){
+        const filtered = cands.filter(k => diffOf(k) === tier);
+        if(filtered.length) return filtered;
+      }
+      return cands;
+    }
+
+    // 普通／難しい／無敵は、候補を段階ごとに積み増していき、2種類以上そろった時点で
+    // 打ち切る（＝それより先の難易度までは広げない）。1段階だけで確定させると、
+    // 「入（やさしいタグ）」と「乳（普通タグ）」のように候補が2つの難易度にまたがって
+    // 割れているモーラで、常に同じ1文字だけが選ばれ続けてしまい、単語全体が
+    // 本来の表記に固定される問題が実際に起きたため（例:「ぎゅうにゅう」→「牛乳」固定）。
+    let pool = [];
+    for(const tier of order){
+      const matched = cands.filter(k => diffOf(k) === tier);
+      for(const k of matched){ if(!pool.includes(k)) pool.push(k); }
+      if(pool.length >= 2) break;
+    }
+    return pool.length ? pool : cands;
+  }
+
+  function generateOnce(reading, difficulty){
+    const morae = toMorae(reading);
+    // モーラ数がちょうど2の単語は、2モーラ辞書の組み合わせにそのままヒットすると
+    // 単語まるごとが漢字1文字だけの当て字になってしまい簡単すぎる（例:「ぞう」→「象」）。
+    // そのため2モーラ語だけは常に1モーラずつに分解し、必ず2チャンク以上にする。
+    if(morae.length === 2){
+      return morae.map(m => {
+        const cands = ONE_MORA[m];
+        if(!cands || !cands.length) return m;
+        return pick(filterPool(cands, difficulty));
+      }).join("");
+    }
+    const out = [];
+    let i = 0;
+    while(i < morae.length){
+      if(i+1 < morae.length){
+        const two = morae[i] + morae[i+1];
+        const cands = TWO_MORA[two];
+        if(cands && cands.length){
+          out.push(pick(filterPool(cands, difficulty)));
+          i += 2;
+          continue;
+        }
+      }
+      const one = morae[i];
+      const cands = ONE_MORA[one];
+      if(cands && cands.length){
+        out.push(pick(filterPool(cands, difficulty)));
+      } else {
+        out.push(one);
+      }
+      i += 1;
+    }
+    return out.join("");
+  }
+
+  // 生成した当て字が「本来の表記」とまったく同じになってしまうと、最高難易度で
+  // 選んでも一番あっさりした結果になってしまう（例:「無敵」で「ぎゅうにゅう」→「牛乳」）。
+  // avoidExact（本来の表記の漢字部分）が渡されたときは、それと完全一致しなくなるまで
+  // 生成をやり直す。無限ループにならないよう上限20回で打ち切り、それでも変わらなければ
+  // そのまま返す（＝候補が本当に1通りしか無い場合の保険）。
+  function generateAteji(reading, difficulty, avoidExact){
+    let result = generateOnce(reading, difficulty);
+    if(avoidExact){
+      let tries = 0;
+      while(result === avoidExact && tries < 20){
+        result = generateOnce(reading, difficulty);
+        tries++;
+      }
+    }
+    return result;
+  }
+
+  // WORDSのlabelから「本来の表記」（漢字部分）を取り出す。例：
+  //   "林檎（りんご）" -> "林檎"　　"牛乳" -> "牛乳"（括弧が無ければそのまま）
+  function canonicalLabel(label){
+    return String(label).replace(/（[^）]*）/, "").trim();
+  }
+  // ひらがな・カタカナ（長音記号ー含む）だけで構成された文字列か判定する。
+  // 本来の表記が仮名だけの語（ラーメン・うどん・ドラえもん等）は、当て字生成が
+  // そもそも漢字を混ぜて作るものなので「完全一致を避ける」チェックの対象外にしてよい。
+  function isKanaOnly(str){
+    return /^[぀-ゟ゠-ヿ]*$/.test(str);
+  }
+
+  /* =========================================================
+   * 3. 回答判定用の正規化
+   *    社長の要望：ひらがな入力のみ正解とする（カタカナ入力は不正解）。
+   *    前後の空白・全角スペースの除去のみ行い、かなの種類変換はしない。
+   * ========================================================= */
+  function normalizeAnswer(str){
+    return String(str)
+      .trim()
+      .replace(/\s+/g, "");
+  }
+
+  /* =========================================================
+   * 4. ゲーム進行
+   * ========================================================= */
+  const atejiText = document.getElementById("atejiText");
+  const answerForm = document.getElementById("answerForm");
+  const answerInput = document.getElementById("answerInput");
+  const feedback = document.getElementById("feedback");
+  const hintArea = document.getElementById("hintArea");
+  const hintBtn = document.getElementById("hintBtn");
+  const nextBtn = document.getElementById("nextBtn");
+  const qLabel = document.getElementById("qLabel");
+  const scoreVal = document.getElementById("scoreVal");
+  const streakVal = document.getElementById("streakVal");
+  const progressVal = document.getElementById("progressVal");
+  const timerVal = document.getElementById("timerVal");
+  const diffBtns = Array.from(document.querySelectorAll(".diffBtn"));
+  const titleScreen = document.getElementById("titleScreen");
+  const gameScreen = document.getElementById("gameScreen");
+  const startBtn = document.getElementById("startBtn");
+  const backToTitleBtn = document.getElementById("backToTitleBtn");
+  const titleBest = document.getElementById("titleBest");
+  const playModeBtns = Array.from(document.querySelectorAll(".modeBtn[data-playmode]"));
+
+  // ---- ソロ結果画面用のDOM ----
+  const soloResultScreen = document.getElementById("soloResultScreen");
+  const soloResultTitle = document.getElementById("soloResultTitle");
+  const soloResultScore = document.getElementById("soloResultScore");
+  const soloResultDetail = document.getElementById("soloResultDetail");
+  const soloResultHighScore = document.getElementById("soloResultHighScore");
+  const soloRetryBtn = document.getElementById("soloRetryBtn");
+  const soloResultTitleBtn = document.getElementById("soloResultTitleBtn");
+
+  // ---- 対戦モード用のDOM ----
+  const battleSetupScreen = document.getElementById("battleSetupScreen");
+  const battleScreen = document.getElementById("battleScreen");
+  const resultScreen = document.getElementById("resultScreen");
+  const winModeBtns = Array.from(document.querySelectorAll(".modeBtn2[data-winmode]"));
+  const countPresetRow = document.getElementById("countPresetRow");
+  const timePresetRow = document.getElementById("timePresetRow");
+  const countPresetBtns = Array.from(document.querySelectorAll(".presetBtn[data-count]"));
+  const timePresetBtns = Array.from(document.querySelectorAll(".presetBtn[data-time]"));
+  const battleStartBtn = document.getElementById("battleStartBtn");
+  const battleSetupBackBtn = document.getElementById("battleSetupBackBtn");
+  const turnBanner = document.getElementById("turnBanner");
+  const battleP1Stat = document.getElementById("battleP1Stat");
+  const battleP2Stat = document.getElementById("battleP2Stat");
+  const battleProgress = document.getElementById("battleProgress");
+  const battleAtejiText = document.getElementById("battleAtejiText");
+  const battleHintArea = document.getElementById("battleHintArea");
+  const battleAnswerForm = document.getElementById("battleAnswerForm");
+  const battleAnswerInput = document.getElementById("battleAnswerInput");
+  const battleHintBtn = document.getElementById("battleHintBtn");
+  const battleNextBtn = document.getElementById("battleNextBtn");
+  const battleFeedback = document.getElementById("battleFeedback");
+  const battleQuitBtn = document.getElementById("battleQuitBtn");
+  const resultTitle = document.getElementById("resultTitle");
+  const resultP1Num = document.getElementById("resultP1Num");
+  const resultP2Num = document.getElementById("resultP2Num");
+  const rematchBtn = document.getElementById("rematchBtn");
+  const resultTitleBtn = document.getElementById("resultTitleBtn");
+
+  const DIFF_LABELS = { random:"おまかせ", easy:"やさしい", normal:"普通", hard:"難しい", extreme:"無敵" };
+  const DIFF_STORAGE_KEY = "atejiQuizDifficulty";
+  // ソロモードは「10問固定ラウンド」に変更した。「自己ベストタイム」という記録・実績表示の
+  // 機能（旧キー atejiQuizBestTimesV2）は廃止したが、問題ごとの回答スピードの計測自体は残し、
+  // 素早く正解するほどスコアにボーナスが付く仕組みにしている（下記「スピードボーナス」参照）。
+  const ROUND_LENGTH = 10;
+  const HIGHSCORE_STORAGE_KEY = "atejiQuizHighScoresV1";
+  try { localStorage.removeItem("atejiQuizBestTimesV2"); } catch(e){}
+
+  let score = 0, streak = 0, maxStreak = 0, questionNo = 0, correctCount = 0;
+  let current = null;
+  let hintLevel = 0;
+  let answered = false;
+  let lastReading = null;
+  let currentDifficulty = "random";
+  let questionStartTime = 0;
+  let tickTimer = null;
+
+  // ---- 対戦モード用の状態 ----
+  let playMode = "solo";           // "solo" | "battle"
+  let battleWinMode = "count";     // "count"（問題数勝負） | "time"（時間制限勝負）
+  let battleCountPreset = 5;       // 1人あたりの問題数
+  let battleTimePreset = 60;       // 試合全体の秒数
+  let battleCurrentPlayer = 1;     // 1 or 2（現在のターン）
+  let battleTurnsDone = 0;         // これまでに終えたターン数（合計）
+  let battleTotalTurns = 0;        // 問題数勝負のときの合計ターン数（1人あたり×2）
+  let battleScores = { 1:0, 2:0 };
+  let battleTimeLeft = 0;
+  let battleTimerInterval = null;
+  let battleEnded = false;
+  let battleCurrentWord = null;
+  let battleHintLevel = 0;
+  let battleAnswered = false;
+  let battleRecentReadings = [];   // 直近の出題を避けるための履歴（連続重複を防ぐ）
+
+  /* ---- 難易度選択（localStorageに保存し、次回起動時も引き継ぐ） ---- */
+  try {
+    const savedDiff = localStorage.getItem(DIFF_STORAGE_KEY);
+    if(savedDiff && DIFF_LABELS[savedDiff]) currentDifficulty = savedDiff;
+  } catch(e){ /* localStorage不可の環境でもゲームは続行 */ }
+
+  function setActiveDiffButton(){
+    diffBtns.forEach(b => b.classList.toggle("active", b.dataset.diff === currentDifficulty));
+  }
+  setActiveDiffButton();
+
+  // 難易度ボタンはタイトル画面にのみ置いてある。ゲーム中に難易度を変えたい場合は
+  // 「タイトルへ戻る」→選び直す→スタート、という導線に統一する（ゲーム中のライブ切り替えはしない）。
+  diffBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      if(btn.dataset.diff === currentDifficulty) return;
+      currentDifficulty = btn.dataset.diff;
+      setActiveDiffButton();
+      try { localStorage.setItem(DIFF_STORAGE_KEY, currentDifficulty); } catch(e){}
+      refreshTitleHighScore();
+    });
+  });
+
+  /* ---- ひとりで遊ぶ／ふたりで対戦の切り替え（タイトル画面） ---- */
+  function setActivePlayModeButton(){
+    playModeBtns.forEach(b => b.classList.toggle("active", b.dataset.playmode === playMode));
+    startBtn.textContent = (playMode === "battle") ? "⚔️ 対戦設定へ" : "▶ スタート";
+  }
+  setActivePlayModeButton();
+  playModeBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      playMode = btn.dataset.playmode;
+      setActivePlayModeButton();
+    });
+  });
+
+  /* ---- 最高スコア（localStorageに難易度ごとに記録） ---- */
+  function loadHighScores(){
+    try {
+      const raw = localStorage.getItem(HIGHSCORE_STORAGE_KEY);
+      if(raw) return JSON.parse(raw);
+    } catch(e){}
+    return { random:0, easy:0, normal:0, hard:0, extreme:0 };
+  }
+  function saveHighScores(){
+    try { localStorage.setItem(HIGHSCORE_STORAGE_KEY, JSON.stringify(highScores)); } catch(e){}
+  }
+  let highScores = loadHighScores();
+  function refreshTitleHighScore(){
+    const hs = highScores[currentDifficulty] || 0;
+    titleBest.textContent = "自己最高スコア（" + DIFF_LABELS[currentDifficulty] + "）: " + hs + "点";
+  }
+  refreshTitleHighScore();
+
+  /* ---- タイム計測（記録・実績表示はしない。スコアのスピードボーナスにだけ使う） ---- */
+  function startTimer(){
+    questionStartTime = performance.now();
+    if(tickTimer) clearInterval(tickTimer);
+    timerVal.textContent = "0.0秒";
+    tickTimer = setInterval(() => {
+      const sec = (performance.now() - questionStartTime) / 1000;
+      timerVal.textContent = sec.toFixed(1) + "秒";
+    }, 100);
+  }
+  function stopTimer(){
+    if(tickTimer){ clearInterval(tickTimer); tickTimer = null; }
+    return (performance.now() - questionStartTime) / 1000;
+  }
+  // スピードボーナス：素早く正解するほど加点（ヒントを使った場合は付けない＝正直な評価にする）。
+  // 数値は目安。5秒以内+5点／10秒以内+3点／20秒以内+1点／それ以上は+0点。
+  function speedBonus(elapsedSec){
+    if(elapsedSec <= 5) return 5;
+    if(elapsedSec <= 10) return 3;
+    if(elapsedSec <= 20) return 1;
+    return 0;
+  }
+
+  function pickWord(){
+    let w;
+    do {
+      w = WORDS[Math.floor(Math.random()*WORDS.length)];
+    } while (WORDS.length > 1 && lastReading === w.reading);
+    lastReading = w.reading;
+    return w;
+  }
+
+  // 対戦モード用：直近数問（履歴）と同じ単語が出にくいようにする（完全禁止まではしない）。
+  const BATTLE_RECENT_HISTORY = 8;
+  function pickBattleWord(){
+    let w;
+    let tries = 0;
+    do {
+      w = WORDS[Math.floor(Math.random()*WORDS.length)];
+      tries++;
+    } while (
+      WORDS.length > BATTLE_RECENT_HISTORY &&
+      battleRecentReadings.includes(w.reading) &&
+      tries < 30
+    );
+    battleRecentReadings.push(w.reading);
+    if(battleRecentReadings.length > BATTLE_RECENT_HISTORY) battleRecentReadings.shift();
+    return w;
+  }
+
+  function newQuestion(){
+    questionNo++;
+    current = pickWord();
+    hintLevel = 0;
+    answered = false;
+    const canonical = canonicalLabel(current.label);
+    const avoidExact = isKanaOnly(canonical) ? null : canonical;
+    atejiText.textContent = generateAteji(current.reading, currentDifficulty, avoidExact);
+    qLabel.childNodes[0].textContent = "第" + questionNo + "問";
+    progressVal.textContent = questionNo + "/" + ROUND_LENGTH;
+    hintArea.innerHTML = "";
+    feedback.className = "feedback";
+    feedback.textContent = "";
+    answerInput.value = "";
+    answerInput.classList.remove("wrong");
+    answerInput.disabled = false;
+    hintBtn.disabled = false;
+    nextBtn.style.display = "none";
+    startTimer();
+    answerInput.focus();
+  }
+
+  function showHint(){
+    if(answered) return;
+    hintLevel++;
+    if(hintLevel === 1){
+      hintArea.innerHTML = '<span class="hintChip">カテゴリ: ' + current.category + '</span>';
+    } else if(hintLevel === 2){
+      hintArea.innerHTML += '<span class="hintChip">文字数: ' + Array.from(current.reading).length + '文字</span>';
+    } else if(hintLevel === 3){
+      hintArea.innerHTML += '<span class="hintChip">最初の1文字: 「' + Array.from(current.reading)[0] + '」</span>';
+      hintBtn.disabled = true;
+    }
+  }
+
+  function submitAnswer(){
+    if(answered) return;
+    const raw = answerInput.value;
+    if(!raw.trim()) return;
+    const userAns = normalizeAnswer(raw);
+    const correctAns = normalizeAnswer(current.reading);
+    answered = true;
+    answerInput.disabled = true;
+    hintBtn.disabled = true;
+    nextBtn.style.display = "inline-block";
+
+    const elapsedSec = stopTimer();
+    const elapsedStr = elapsedSec.toFixed(2) + "秒";
+    timerVal.textContent = elapsedStr;
+
+    if(userAns === correctAns){
+      streak++;
+      if(streak > maxStreak) maxStreak = streak;
+      correctCount++;
+      const base = hintLevel > 0 ? 5 : 10;
+      // ヒントを使った問題にはスピードボーナスを付けない（正直な評価にする）
+      const bonus = hintLevel > 0 ? 0 : speedBonus(elapsedSec);
+      const gained = base + bonus;
+      score += gained;
+
+      let gainLine = "+" + gained + "点";
+      if(bonus > 0) gainLine += "（基本" + base + "点＋スピードボーナス" + bonus + "点）";
+
+      feedback.className = "feedback show correct";
+      feedback.innerHTML = "🎉 正解！ " + gainLine +
+        "<small>正解は「" + current.label + "」でした。（読み: " + current.reading + "）</small>" +
+        "<small>⏱ タイム: " + elapsedStr + "</small>";
+    } else {
+      streak = 0;
+      answerInput.classList.add("wrong");
+      feedback.className = "feedback show wrong";
+      feedback.innerHTML = "😢 残念、不正解…" +
+        "<small>正解は「" + current.label + "」（読み: " + current.reading + "）でした。</small>" +
+        "<small>⏱ タイム: " + elapsedStr + "</small>";
+    }
+    scoreVal.textContent = String(score);
+    streakVal.textContent = String(streak);
+    if(questionNo >= ROUND_LENGTH){
+      nextBtn.textContent = "結果を見る →";
+    }
+  }
+
+  function handleNextClick(){
+    if(questionNo >= ROUND_LENGTH){
+      endSoloRound();
+    } else {
+      nextBtn.textContent = "次の問題 →";
+      newQuestion();
+    }
+  }
+
+  answerForm.addEventListener("submit", function(e){
+    e.preventDefault();
+    submitAnswer();
+  });
+  hintBtn.addEventListener("click", showHint);
+  nextBtn.addEventListener("click", handleNextClick);
+
+  /* =========================================================
+   * 5. 画面切り替え（タイトル／ソロ／ソロ結果／対戦セットアップ／対戦／対戦結果）
+   *    起動時は必ずタイトル画面から（スコア/streak/出題数はJS変数のみで
+   *    保持しているため、そもそもリロードすれば0に戻るのが元々の仕様。
+   *    難易度の選択と最高スコアだけがlocalStorageで引き継がれる）。
+   * ========================================================= */
+  const SCREENS = {
+    title: titleScreen,
+    game: gameScreen,
+    soloResult: soloResultScreen,
+    battleSetup: battleSetupScreen,
+    battle: battleScreen,
+    result: resultScreen,
+  };
+  function showScreen(name){
+    Object.values(SCREENS).forEach(el => { el.style.display = "none"; });
+    SCREENS[name].style.display = "flex";
+  }
+
+  function startGame(){
+    score = 0; streak = 0; maxStreak = 0; questionNo = 0; correctCount = 0;
+    scoreVal.textContent = "0";
+    streakVal.textContent = "0";
+    nextBtn.textContent = "次の問題 →";
+    showScreen("game");
+    newQuestion();
+  }
+
+  // ソロモードは10問固定のラウンド制。10問終わったら結果画面へ。
+  function endSoloRound(){
+    const diffKey = currentDifficulty;
+    const prevHigh = highScores[diffKey] || 0;
+    let newRecord = false;
+    if(score > prevHigh){
+      highScores[diffKey] = score;
+      saveHighScores();
+      newRecord = true;
+    }
+    soloResultTitle.textContent = newRecord ? "🏆 最高スコア更新！" : "🎉 ラウンド終了！";
+    soloResultScore.textContent = score + "点";
+    soloResultDetail.textContent = ROUND_LENGTH + "問中" + correctCount + "問正解／最大連続正解: " + maxStreak;
+    soloResultHighScore.textContent = "自己最高スコア（" + DIFF_LABELS[diffKey] + "）: " + (highScores[diffKey] || 0) + "点";
+    refreshTitleHighScore();
+    showScreen("soloResult");
+  }
+
+  function goToTitle(){
+    if(tickTimer){ clearInterval(tickTimer); tickTimer = null; }
+    if(battleTimerInterval){ clearInterval(battleTimerInterval); battleTimerInterval = null; }
+    showScreen("title");
+    refreshTitleHighScore();
+  }
+
+  startBtn.addEventListener("click", () => {
+    if(playMode === "battle"){
+      showScreen("battleSetup");
+    } else {
+      startGame();
+    }
+  });
+  backToTitleBtn.addEventListener("click", goToTitle);
+  soloRetryBtn.addEventListener("click", startGame);
+  soloResultTitleBtn.addEventListener("click", goToTitle);
+
+  /* =========================================================
+   * 6. 対戦モード（ローカル2人対戦）
+   *    - 勝敗モード：問題数勝負（1人あたりの問題数で判定）／時間制限勝負（試合全体の
+   *      持ち時間が尽きるまで）の2種類。
+   *    - プレイヤー1・プレイヤー2が1問ずつ完全交代制で解いていく。
+   *    - ソロプレイのスコア/streak/タイム計測/自己ベストとは完全に独立した状態で動かす
+   *      （既存のソロプレイのロジックには一切手を入れない）。
+   * ========================================================= */
+
+  /* ---- 対戦セットアップ画面：勝敗モード・プリセットの選択 ---- */
+  function setActiveWinModeButtons(){
+    winModeBtns.forEach(b => b.classList.toggle("active", b.dataset.winmode === battleWinMode));
+    countPresetRow.style.display = (battleWinMode === "count") ? "flex" : "none";
+    timePresetRow.style.display = (battleWinMode === "time") ? "flex" : "none";
+  }
+  setActiveWinModeButtons();
+  winModeBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      battleWinMode = btn.dataset.winmode;
+      setActiveWinModeButtons();
+    });
+  });
+
+  function setActiveCountPresetButtons(){
+    countPresetBtns.forEach(b => b.classList.toggle("active", Number(b.dataset.count) === battleCountPreset));
+  }
+  setActiveCountPresetButtons();
+  countPresetBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      battleCountPreset = Number(btn.dataset.count);
+      setActiveCountPresetButtons();
+    });
+  });
+
+  function setActiveTimePresetButtons(){
+    timePresetBtns.forEach(b => b.classList.toggle("active", Number(b.dataset.time) === battleTimePreset));
+  }
+  setActiveTimePresetButtons();
+  timePresetBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      battleTimePreset = Number(btn.dataset.time);
+      setActiveTimePresetButtons();
+    });
+  });
+
+  battleSetupBackBtn.addEventListener("click", goToTitle);
+
+  /* ---- 対戦の進行 ---- */
+  function updateBattleStatsDisplay(){
+    battleP1Stat.textContent = "プレイヤー1: " + battleScores[1] + "問正解";
+    battleP2Stat.textContent = "プレイヤー2: " + battleScores[2] + "問正解";
+  }
+
+  function updateBattleProgressDisplay(){
+    if(battleWinMode === "count"){
+      const remain = battleTotalTurns - battleTurnsDone;
+      battleProgress.textContent = "のこり " + remain + " ターン（1人あたり " + battleCountPreset + "問）";
+    } else {
+      battleProgress.textContent = "試合の残り時間: " + battleTimeLeft + "秒";
+    }
+  }
+
+  function startBattleTimer(){
+    if(battleTimerInterval) clearInterval(battleTimerInterval);
+    battleTimerInterval = setInterval(() => {
+      battleTimeLeft--;
+      if(battleTimeLeft <= 0){
+        battleTimeLeft = 0;
+        updateBattleProgressDisplay();
+        clearInterval(battleTimerInterval);
+        battleTimerInterval = null;
+        endBattle();
+        return;
+      }
+      updateBattleProgressDisplay();
+    }, 1000);
+  }
+
+  function newBattleQuestion(){
+    battleCurrentWord = pickBattleWord();
+    battleHintLevel = 0;
+    battleAnswered = false;
+    const canonical = canonicalLabel(battleCurrentWord.label);
+    const avoidExact = isKanaOnly(canonical) ? null : canonical;
+    battleAtejiText.textContent = generateAteji(battleCurrentWord.reading, currentDifficulty, avoidExact);
+    turnBanner.textContent = "プレイヤー" + battleCurrentPlayer + "のターン";
+    turnBanner.className = "turnBanner" + (battleCurrentPlayer === 2 ? " p2" : "");
+    updateBattleStatsDisplay();
+    updateBattleProgressDisplay();
+    battleHintArea.innerHTML = "";
+    battleFeedback.className = "feedback";
+    battleFeedback.textContent = "";
+    battleAnswerInput.value = "";
+    battleAnswerInput.classList.remove("wrong");
+    battleAnswerInput.disabled = false;
+    battleHintBtn.disabled = false;
+    battleNextBtn.style.display = "none";
+    battleAnswerInput.focus();
+  }
+
+  function showBattleHint(){
+    if(battleAnswered) return;
+    battleHintLevel++;
+    if(battleHintLevel === 1){
+      battleHintArea.innerHTML = '<span class="hintChip">カテゴリ: ' + battleCurrentWord.category + '</span>';
+    } else if(battleHintLevel === 2){
+      battleHintArea.innerHTML += '<span class="hintChip">文字数: ' + Array.from(battleCurrentWord.reading).length + '文字</span>';
+    } else if(battleHintLevel === 3){
+      battleHintArea.innerHTML += '<span class="hintChip">最初の1文字: 「' + Array.from(battleCurrentWord.reading)[0] + '」</span>';
+      battleHintBtn.disabled = true;
+    }
+  }
+
+  function submitBattleAnswer(){
+    if(battleAnswered || battleEnded) return;
+    const raw = battleAnswerInput.value;
+    if(!raw.trim()) return;
+    const userAns = normalizeAnswer(raw);
+    const correctAns = normalizeAnswer(battleCurrentWord.reading);
+    battleAnswered = true;
+    battleAnswerInput.disabled = true;
+    battleHintBtn.disabled = true;
+    battleNextBtn.style.display = "inline-block";
+
+    if(userAns === correctAns){
+      battleScores[battleCurrentPlayer]++;
+      battleFeedback.className = "feedback show correct";
+      battleFeedback.innerHTML = "🎉 プレイヤー" + battleCurrentPlayer + "、正解！" +
+        "<small>正解は「" + battleCurrentWord.label + "」でした。（読み: " + battleCurrentWord.reading + "）</small>";
+    } else {
+      battleAnswerInput.classList.add("wrong");
+      battleFeedback.className = "feedback show wrong";
+      battleFeedback.innerHTML = "😢 プレイヤー" + battleCurrentPlayer + "、残念…" +
+        "<small>正解は「" + battleCurrentWord.label + "」（読み: " + battleCurrentWord.reading + "）でした。</small>";
+    }
+    updateBattleStatsDisplay();
+  }
+
+  function goToNextBattleTurn(){
+    if(battleEnded) return;
+    battleTurnsDone++;
+    if(battleWinMode === "count" && battleTurnsDone >= battleTotalTurns){
+      endBattle();
+      return;
+    }
+    battleCurrentPlayer = (battleCurrentPlayer === 1) ? 2 : 1;
+    newBattleQuestion();
+  }
+
+  function startBattle(){
+    battleScores = { 1:0, 2:0 };
+    battleCurrentPlayer = 1;
+    battleTurnsDone = 0;
+    battleEnded = false;
+    battleRecentReadings = [];
+    if(battleWinMode === "count"){
+      battleTotalTurns = battleCountPreset * 2;
+    } else {
+      battleTimeLeft = battleTimePreset;
+      startBattleTimer();
+    }
+    showScreen("battle");
+    newBattleQuestion();
+  }
+
+  function endBattle(){
+    battleEnded = true;
+    if(battleTimerInterval){ clearInterval(battleTimerInterval); battleTimerInterval = null; }
+    const p1 = battleScores[1], p2 = battleScores[2];
+    resultP1Num.textContent = String(p1);
+    resultP2Num.textContent = String(p2);
+    if(p1 > p2) resultTitle.textContent = "🏆 プレイヤー1の勝ち！";
+    else if(p2 > p1) resultTitle.textContent = "🏆 プレイヤー2の勝ち！";
+    else resultTitle.textContent = "🤝 引き分け！";
+    showScreen("result");
+  }
+
+  battleAnswerForm.addEventListener("submit", function(e){
+    e.preventDefault();
+    submitBattleAnswer();
+  });
+  battleHintBtn.addEventListener("click", showBattleHint);
+  battleNextBtn.addEventListener("click", goToNextBattleTurn);
+  battleStartBtn.addEventListener("click", startBattle);
+  battleQuitBtn.addEventListener("click", goToTitle);
+  rematchBtn.addEventListener("click", startBattle);
+  resultTitleBtn.addEventListener("click", goToTitle);
+
+  // 初期表示はタイトル画面（他の画面はCSS/インラインstyleで非表示済み）
+})();
+</script>
+</body>
+</html>
