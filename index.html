@@ -85,7 +85,7 @@
 
   form{ display:flex; gap:8px; margin-bottom:12px; }
   #answerInput{
-    flex:1 1 auto; font-size:18px; padding:12px 14px; border-radius:12px;
+    flex:1 1 auto; min-width:0; font-size:18px; padding:12px 14px; border-radius:12px;
     border:2px solid var(--border); outline:none; background:#fffdfa;
   }
   #answerInput:focus{ border-color: var(--accent); }
@@ -99,10 +99,17 @@
   button:active{ transform: scale(.96); }
   button:disabled{ opacity:.45; cursor:not-allowed; }
 
-  #submitBtn{
+  #submitBtn, #battleSubmitBtn{
+    flex:0 0 auto; white-space:nowrap;
     padding:12px 20px; font-size:16px; color:#fff;
     background: linear-gradient(135deg,var(--accent),var(--accent2));
   }
+  #battleAnswerInput{
+    flex:1 1 auto; min-width:0; font-size:18px; padding:12px 14px; border-radius:12px;
+    border:2px solid var(--border); outline:none; background:#fffdfa;
+  }
+  #battleAnswerInput:focus{ border-color: var(--accent); }
+  #battleAnswerInput.wrong{ border-color: var(--bad); animation: shake .3s; }
 
   .rowBtns{ display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap; }
   #hintBtn{
@@ -1087,6 +1094,10 @@
     return w;
   }
 
+  function isCoarsePointer(){
+    return window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  }
+
   function newQuestion(){
     questionNo++;
     current = pickWord();
@@ -1106,7 +1117,7 @@
     hintBtn.disabled = false;
     nextBtn.style.display = "none";
     startTimer();
-    answerInput.focus();
+    if(!isCoarsePointer()) answerInput.focus();
   }
 
   function showHint(){
@@ -1346,7 +1357,7 @@
     battleAnswerInput.disabled = false;
     battleHintBtn.disabled = false;
     battleNextBtn.style.display = "none";
-    battleAnswerInput.focus();
+    if(!isCoarsePointer()) battleAnswerInput.focus();
   }
 
   function showBattleHint(){
