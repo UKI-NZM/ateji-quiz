@@ -5,7 +5,7 @@ module.exports = defineConfig({
   testDir: "./tests",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  // リトライは CI でも 0。乱数と時計を固定しているので、落ちたら「本当に壊れた」とみなす。
+  // リトライは CI でも 0。乱数と時計を固定しているので、落ちたら「本当に不具合がある」とみなす。
   // （リトライで緑にすると Flaky を隠してしまうため）
   retries: 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
